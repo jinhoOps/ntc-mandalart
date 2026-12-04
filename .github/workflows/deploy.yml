@@ -18,7 +18,9 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      # 이 저장소는 SHA-256 형식이라 actions/checkout이 커밋을 못 찾음 → 직접 clone
+      - name: Checkout
+        run: git clone --depth 1 --branch "${GITHUB_REF_NAME}" "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" .
       - uses: actions/setup-node@v4
         with:
           node-version: 22
