@@ -4,25 +4,62 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>2027 만다라트 차트 · Name That Channel</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&family=Gamja+Flower&family=Gowun+Batang:wght@400;700&family=Jua&display=swap" />
 </head>
 <body>
   <main class="wrap">
     <section class="toolbar" aria-label="도구">
-      <div class="tabs" role="tablist">
-        <button class="tab" data-mode="full" role="tab">81칸 기본</button>
-        <button class="tab" data-mode="mini" role="tab">21칸 간단</button>
+      <div class="toolbar-bar">
+        <div class="bar-top">
+          <div class="tabs" role="tablist">
+            <button class="tab" data-mode="full" role="tab"><span class="lbl-full">81칸 기본</span><span class="lbl-short">81칸</span></button>
+            <button class="tab" data-mode="mini" role="tab"><span class="lbl-full">21칸 간단</span><span class="lbl-short">21칸</span></button>
+          </div>
+          <div class="bar-primary">
+            <button id="btn-theme" class="btn ghost btn-theme" type="button" aria-expanded="false" aria-controls="panel-theme"><span class="theme-dot" aria-hidden="true"></span>테마</button>
+            <button id="btn-zoom" class="btn ghost" type="button"><span class="lbl-full">크게 보기</span><span class="lbl-short">확대</span></button>
+            <button id="btn-png" class="btn" type="button"><span class="lbl-full">이미지 저장</span><span class="lbl-short">저장</span></button>
+            <button id="btn-more" class="btn ghost mobile-only" type="button" aria-expanded="false" aria-controls="panel-more" aria-label="더보기">⋯</button>
+          </div>
+        </div>
+        <div id="panel-more" class="actions-extra">
+          <button id="btn-export" class="btn ghost" type="button">백업 파일</button>
+          <label class="btn ghost" for="file-import">불러오기</label>
+          <input id="file-import" type="file" accept="application/json,.json" hidden />
+          <button id="btn-print" class="btn ghost" type="button">인쇄/PDF</button>
+          <button id="btn-reset" class="btn danger" type="button">초기화</button>
+        </div>
       </div>
-      <div class="actions">
-        <button id="btn-zoom" class="btn ghost" type="button">크게 보기</button>
-        <button id="btn-png" class="btn" type="button">이미지 저장</button>
-        <button id="btn-export" class="btn ghost" type="button">백업 파일</button>
-        <label class="btn ghost" for="file-import">불러오기</label>
-        <input id="file-import" type="file" accept="application/json,.json" hidden />
-        <button id="btn-print" class="btn ghost" type="button">인쇄/PDF</button>
-        <button id="btn-reset" class="btn danger" type="button">초기화</button>
+      <div id="panel-theme" class="theme-panel" hidden>
+        <div class="tp-group">
+          <span class="tp-label">배경 테마</span>
+          <div class="tp-chips" role="radiogroup" aria-label="배경 테마">
+            <button class="chip theme-chip" data-theme="default" type="button" role="radio" aria-checked="true"><span class="chip-swatch" aria-hidden="true"></span>기본</button>
+            <button class="chip theme-chip" data-theme="notebook" type="button" role="radio" aria-checked="false"><span class="chip-swatch" aria-hidden="true"></span>줄공책</button>
+            <button class="chip theme-chip" data-theme="grid" type="button" role="radio" aria-checked="false"><span class="chip-swatch" aria-hidden="true"></span>모눈종이</button>
+            <button class="chip theme-chip" data-theme="diary" type="button" role="radio" aria-checked="false"><span class="chip-swatch" aria-hidden="true"></span>다이어리</button>
+            <button class="chip theme-chip" data-theme="blossom" type="button" role="radio" aria-checked="false"><span class="chip-swatch" aria-hidden="true"></span>벚꽃</button>
+            <button class="chip theme-chip" data-theme="minimal" type="button" role="radio" aria-checked="false"><span class="chip-swatch" aria-hidden="true"></span>미니멀</button>
+          </div>
+        </div>
+        <div class="tp-group">
+          <span class="tp-label">글씨체</span>
+          <div class="tp-chips" role="radiogroup" aria-label="글씨체">
+            <button class="chip font-chip" data-font="pretendard" type="button" role="radio" aria-checked="true">깔끔 고딕</button>
+            <button class="chip font-chip" data-font="gaegu" type="button" role="radio" aria-checked="false">손글씨</button>
+            <button class="chip font-chip" data-font="gamja" type="button" role="radio" aria-checked="false">노트 필기</button>
+            <button class="chip font-chip" data-font="jua" type="button" role="radio" aria-checked="false">동글동글</button>
+            <button class="chip font-chip" data-font="batang" type="button" role="radio" aria-checked="false">감성 명조</button>
+          </div>
+        </div>
+        <div class="tp-group tp-inline">
+          <label class="toggle-chip"><input id="chk-chars" type="checkbox" checked /><span>꿈돌이 캐릭터</span></label>
+        </div>
       </div>
-      <div class="status-row">
+      <div id="status-row" class="status-row">
         <span id="status" class="status">불러오는 중…</span>
         <button id="btn-undo" class="btn tiny" type="button" hidden>되돌리기</button>
       </div>
@@ -30,22 +67,32 @@
 
     <div id="scroller" class="scroller">
       <div id="capture" class="capture">
+        <div class="paper-deco" aria-hidden="true"></div>
         <header class="head">
+          <img class="char-ufo" src="./chars/ufo.webp" alt="" aria-hidden="true" />
           <div class="title-block">
             <div class="year">2027</div>
             <div class="title"><span>만다라트 차트</span><img class="char-pink" src="./chars/pink.webp" alt="" aria-hidden="true" /></div>
             <div class="kw-label">2027년 KEYWORD <span class="arrow">↘</span></div>
           </div>
-          <img class="char-ufo" src="./chars/ufo.webp" alt="" aria-hidden="true" />
           <input id="keyword" class="keyword" data-key="kw" maxlength="40" placeholder="올해를 한 단어로!" autocomplete="off" />
           <label class="name-row"><span class="badge">Name That Channel</span>작성자 <input id="name" class="name" data-key="name" maxlength="20" placeholder="닉네임" autocomplete="off" /></label>
         </header>
 
         <div id="board-full" class="board-full"></div>
         <div id="board-mini" class="board-mini"></div>
+        <footer class="capture-foot" aria-hidden="true">
+          <div class="legend">
+            <span class="leg"><i class="swatch core"></i>핵심 목표</span>
+            <span class="leg"><i class="swatch sub"></i>세부 목표</span>
+            <span class="leg"><i class="swatch act"></i>실천 항목</span>
+          </div>
+          <span class="foot-brand">NAME THAT CHANNEL · 2027</span>
+        </footer>
         <img class="char-small" src="./chars/small.webp" alt="" aria-hidden="true" />
       </div>
     </div>
+    <div id="status-bottom" class="status-bottom mobile-only" aria-live="polite"></div>
 
     <p class="note">캐릭터: 대전광역시 꿈씨 패밀리(공공 이용 캐릭터).<br>작성한 내용은 <b>이 브라우저에만</b> 자동 저장됩니다. 서버로 전송되지 않습니다.
       브라우저 데이터를 지우거나 시크릿 창에서 쓰면 사라질 수 있으니, 다 쓰면 <b>이미지 저장</b>이나 <b>백업 파일</b>로 한 번 남겨 두세요.</p>

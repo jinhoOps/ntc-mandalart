@@ -2,10 +2,35 @@ import './style.css';
 import html2canvas from 'html2canvas';
 
 type Mode = 'full' | 'mini';
+type ThemeId = 'default' | 'notebook' | 'grid' | 'diary' | 'blossom' | 'minimal';
+type FontId = 'pretendard' | 'gaegu' | 'gamja' | 'jua' | 'batang';
+
+const THEME_IDS = new Set<ThemeId>(['default', 'notebook', 'grid', 'diary', 'blossom', 'minimal']);
+const FONT_IDS = new Set<FontId>(['pretendard', 'gaegu', 'gamja', 'jua', 'batang']);
+
+const THEME_DEFAULT_FONT: Record<ThemeId, FontId> = {
+  default: 'pretendard',
+  notebook: 'gaegu',
+  grid: 'jua',
+  diary: 'batang',
+  blossom: 'gamja',
+  minimal: 'pretendard',
+};
+
+const FONT_CSS_NAME: Record<FontId, string> = {
+  pretendard: 'Pretendard',
+  gaegu: 'Gaegu',
+  gamja: 'Gamja Flower',
+  jua: 'Jua',
+  batang: 'Gowun Batang',
+};
 
 interface ChartState {
   v: 1;
   mode: Mode;
+  theme: ThemeId;
+  font: FontId;
+  showChars: boolean;
   name: string;
   keyword: string;
   /** full[block][cell], 블록·셀 모두 0~8 (4가 가운데) */
@@ -22,6 +47,9 @@ const grid = (r: number, c: number) => Array.from({ length: r }, () => Array<str
 const empty = (): ChartState => ({
   v: 1,
   mode: 'full',
+  theme: 'default',
+  font: 'pretendard',
+  showChars: true,
   name: '',
   keyword: '',
   full: grid(9, 9),
@@ -39,9 +67,14 @@ const strGrid = (x: unknown, r: number, c: number) =>
 function normalize(raw: unknown): ChartState {
   const o = (raw ?? {}) as Record<string, any>;
   const m = (o.mini ?? {}) as Record<string, any>;
+  const theme = THEME_IDS.has(o.theme) ? (o.theme as ThemeId) : 'default';
+  const font = FONT_IDS.has(o.font) ? (o.font as FontId) : 'pretendard';
   return {
     v: 1,
     mode: o.mode === 'mini' ? 'mini' : 'full',
+    theme,
+    font,
+    showChars: typeof o.showChars === 'boolean' ? o.showChars : true,
     name: str(o.name),
     keyword: str(o.keyword),
     full: strGrid(o.full, 9, 9),
@@ -77,6 +110,32 @@ function load(): ChartState {
 }
 
 let state = load();
+
+// ---------- DOM ----------
+const $ = <T extends HTMLElement>(sel: string) => document.querySelector(sel) as T;
+const toolbarEl = $('.toolbar');
+const statusEl = $('#status');
+const statusBottomEl = $('#status-bottom');
+const statusRowEl = $('#status-row');
+const undoBtn = $('#btn-undo') as HTMLButtonElement;
+const themeBtn = $('#btn-theme') as HTMLButtonElement;
+const themePanel = $('#panel-theme');
+const moreBtn = $('#btn-more') as HTMLButtonElement;
+
+let lastStatusBad = false;
+
+function syncStatusVisibility() {
+  statusRowEl.classList.toggle('important', lastStatusBad || !undoBtn.hidden);
+}
+
+function setStatus(msg: string, bad = false) {
+  lastStatusBad = bad;
+  statusEl.textContent = msg;
+  statusEl.classList.toggle('bad', bad);
+  statusBottomEl.textContent = msg;
+  statusBottomEl.classList.toggle('bad', bad);
+  syncStatusVisibility();
+}
 
 function save() {
   state.updatedAt = Date.now();
@@ -121,15 +180,6 @@ function setVal(key: string, v: string) {
   }
 }
 
-// ---------- DOM ----------
-const $ = <T extends HTMLElement>(sel: string) => document.querySelector(sel) as T;
-const statusEl = $('#status');
-
-function setStatus(msg: string, bad = false) {
-  statusEl.textContent = msg;
-  statusEl.classList.toggle('bad', bad);
-}
-
 function el(tag: string, cls = '', attrs: Record<string, string> = {}) {
   const e = document.createElement(tag);
   if (cls) e.className = cls;
@@ -137,13 +187,27 @@ function el(tag: string, cls = '', attrs: Record<string, string> = {}) {
   return e;
 }
 
-/** 글자 수에 맞춰 폰트 줄이고, 높이를 내용에 맞춰 가운데 정렬 */
+/** 글자 수와 셀 높이에 맞춰 폰트를 조절하고 세로 가운데 정렬 */
 function fit(ta: HTMLTextAreaElement) {
   const len = ta.value.length;
-  ta.style.fontSize = len <= 6 ? '1em' : len <= 14 ? '.88em' : len <= 26 ? '.76em' : '.66em';
+  let em = len <= 6 ? 1 : len <= 14 ? 0.88 : len <= 26 ? 0.76 : 0.66;
+  ta.style.fontSize = `${em}em`;
   ta.style.height = 'auto';
-  const max = ta.parentElement?.clientHeight ?? 0;
-  ta.style.height = `${Math.min(ta.scrollHeight, max || ta.scrollHeight)}px`;
+
+  const parent = ta.parentElement;
+  let max = 0;
+  if (parent) {
+    const cs = getComputedStyle(parent);
+    max = Math.max(0, parent.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom));
+  }
+  if (ta.value && max > 0) {
+    while (ta.scrollHeight > max && em > 0.55) {
+      em = Math.max(0.55, +(em - 0.08).toFixed(2));
+      ta.style.fontSize = `${em}em`;
+      ta.style.height = 'auto';
+    }
+  }
+  ta.style.height = `${Math.min(ta.scrollHeight, max > 0 ? max : ta.scrollHeight)}px`;
 }
 
 function cell(key: string, cls: string, placeholder = '') {
@@ -204,12 +268,25 @@ function fitAll() {
   requestAnimationFrame(() => document.querySelectorAll<HTMLTextAreaElement>('.cell textarea').forEach(fit));
 }
 
-function render() {
-  ($('#keyword') as HTMLInputElement).value = state.keyword;
-  ($('#name') as HTMLInputElement).value = state.name;
-  buildFull();
-  buildMini();
-  applyMode();
+function applyTheme() {
+  document.body.dataset.theme = state.theme;
+  document.body.dataset.font = state.font;
+  document.body.dataset.chars = state.showChars ? 'on' : 'off';
+
+  document.querySelectorAll<HTMLButtonElement>('.theme-chip').forEach((btn) => {
+    const on = btn.dataset.theme === state.theme;
+    btn.classList.toggle('on', on);
+    btn.setAttribute('aria-checked', String(on));
+  });
+  document.querySelectorAll<HTMLButtonElement>('.font-chip').forEach((btn) => {
+    const on = btn.dataset.font === state.font;
+    btn.classList.toggle('on', on);
+    btn.setAttribute('aria-checked', String(on));
+  });
+  ($('#chk-chars') as HTMLInputElement).checked = state.showChars;
+
+  fitAll();
+  document.fonts?.load(`16px "${FONT_CSS_NAME[state.font]}"`).then(fitAll).catch(() => undefined);
 }
 
 function applyMode() {
@@ -220,6 +297,15 @@ function applyMode() {
     t.setAttribute('aria-selected', String(on));
   });
   fitAll();
+}
+
+function render() {
+  ($('#keyword') as HTMLInputElement).value = state.keyword;
+  ($('#name') as HTMLInputElement).value = state.name;
+  buildFull();
+  buildMini();
+  applyTheme();
+  applyMode();
 }
 
 // ---------- 입력 ----------
@@ -253,7 +339,72 @@ window.addEventListener('storage', (e) => {
 let resizeTimer = 0;
 window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = window.setTimeout(fitAll, 120); });
 
-// ---------- 툴바 ----------
+// ---------- 툴바 · 테마 ----------
+function setThemePanelOpen(open: boolean) {
+  themePanel.hidden = !open;
+  themeBtn.classList.toggle('on', open);
+  themeBtn.setAttribute('aria-expanded', String(open));
+}
+
+function setMoreOpen(open: boolean) {
+  toolbarEl.classList.toggle('more-open', open);
+  moreBtn.classList.toggle('on', open);
+  moreBtn.setAttribute('aria-expanded', String(open));
+}
+
+function setDualLabel(btn: HTMLElement, fullText: string, shortText: string) {
+  const full = btn.querySelector('.lbl-full');
+  const short = btn.querySelector('.lbl-short');
+  if (full) full.textContent = fullText;
+  if (short) short.textContent = shortText;
+}
+
+themeBtn.addEventListener('click', () => {
+  const open = themePanel.hidden;
+  setThemePanelOpen(open);
+  if (open) setMoreOpen(false);
+});
+
+moreBtn.addEventListener('click', () => {
+  const open = !toolbarEl.classList.contains('more-open');
+  setMoreOpen(open);
+  if (open) setThemePanelOpen(false);
+});
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    setThemePanelOpen(false);
+    setMoreOpen(false);
+  }
+});
+
+document.querySelectorAll<HTMLButtonElement>('.theme-chip').forEach((btn) =>
+  btn.addEventListener('click', () => {
+    const id = btn.dataset.theme as ThemeId;
+    if (!THEME_IDS.has(id)) return;
+    state.theme = id;
+    state.font = THEME_DEFAULT_FONT[id];
+    applyTheme();
+    save();
+  }),
+);
+
+document.querySelectorAll<HTMLButtonElement>('.font-chip').forEach((btn) =>
+  btn.addEventListener('click', () => {
+    const id = btn.dataset.font as FontId;
+    if (!FONT_IDS.has(id)) return;
+    state.font = id;
+    applyTheme();
+    save();
+  }),
+);
+
+$('#chk-chars').addEventListener('change', (e) => {
+  state.showChars = (e.currentTarget as HTMLInputElement).checked;
+  applyTheme();
+  save();
+});
+
 document.querySelectorAll<HTMLButtonElement>('.tab').forEach((t) =>
   t.addEventListener('click', () => {
     state.mode = t.dataset.mode === 'mini' ? 'mini' : 'full';
@@ -264,7 +415,7 @@ document.querySelectorAll<HTMLButtonElement>('.tab').forEach((t) =>
 
 $('#btn-zoom').addEventListener('click', (e) => {
   const on = document.body.classList.toggle('zoom');
-  (e.currentTarget as HTMLButtonElement).textContent = on ? '화면에 맞추기' : '크게 보기';
+  setDualLabel(e.currentTarget as HTMLButtonElement, on ? '화면에 맞추기' : '크게 보기', on ? '맞춤' : '확대');
   fitAll();
 });
 
@@ -305,7 +456,8 @@ $('#btn-print').addEventListener('click', () => window.print());
 
 function stashUndo() {
   try { localStorage.setItem(UNDO, JSON.stringify(state)); } catch { /* noop */ }
-  $('#btn-undo').hidden = false;
+  undoBtn.hidden = false;
+  syncStatusVisibility();
 }
 
 $('#btn-reset').addEventListener('click', () => {
@@ -319,27 +471,140 @@ $('#btn-reset').addEventListener('click', () => {
   save();
 });
 
-$('#btn-undo').addEventListener('click', () => {
+undoBtn.addEventListener('click', () => {
   const prev = readKey(UNDO);
   if (!prev) return;
   state = { ...prev, mode: state.mode };
   render();
   save();
-  $('#btn-undo').hidden = true;
+  undoBtn.hidden = true;
+  syncStatusVisibility();
 });
+
+// ---------- PNG 저장 (배경 투명 캐릭터 변환 포함) ----------
+const charPngCache = new Map<string, string>();
+
+function stripWhiteBg(img: HTMLImageElement): string | null {
+  const key = img.currentSrc || img.src;
+  const cached = charPngCache.get(key);
+  if (cached) return cached;
+  const w = img.naturalWidth;
+  const h = img.naturalHeight;
+  if (!w || !h) return null;
+  try {
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    const ctx = c.getContext('2d');
+    if (!ctx) return null;
+    ctx.drawImage(img, 0, 0);
+    const imgData = ctx.getImageData(0, 0, w, h);
+    const d = imgData.data;
+    const bg = new Uint8Array(w * h);
+    const queue = new Int32Array(w * h);
+    let head = 0;
+    let tail = 0;
+
+    const isNearWhite = (idx: number) => {
+      const p = idx * 4;
+      const r = d[p];
+      const g = d[p + 1];
+      const b = d[p + 2];
+      const a = d[p + 3];
+      if (a === 0) return true;
+      const max = Math.max(r, g, b);
+      const min = Math.min(r, g, b);
+      return min >= 232 && (max - min) <= 22;
+    };
+
+    const push = (idx: number) => {
+      if (bg[idx] || !isNearWhite(idx)) return;
+      bg[idx] = 1;
+      queue[tail++] = idx;
+    };
+
+    for (let x = 0; x < w; x++) {
+      push(x);
+      push((h - 1) * w + x);
+    }
+    for (let y = 1; y < h - 1; y++) {
+      push(y * w);
+      push(y * w + (w - 1));
+    }
+
+    while (head < tail) {
+      const idx = queue[head++];
+      d[idx * 4 + 3] = 0;
+      const x = idx % w;
+      const y = (idx - x) / w;
+      if (x > 0) push(idx - 1);
+      if (x + 1 < w) push(idx + 1);
+      if (y > 0) push(idx - w);
+      if (y + 1 < h) push(idx + w);
+    }
+
+    // 경계 1px 안티앨리어싱 부드럽게 정리
+    for (let y = 1; y < h - 1; y++) {
+      for (let x = 1; x < w - 1; x++) {
+        const idx = y * w + x;
+        if (bg[idx]) continue;
+        if (bg[idx - 1] || bg[idx + 1] || bg[idx - w] || bg[idx + w]) {
+          const p = idx * 4;
+          const r = d[p];
+          const g = d[p + 1];
+          const b = d[p + 2];
+          const min = Math.min(r, g, b);
+          const max = Math.max(r, g, b);
+          if (min >= 195 && (max - min) <= 30) {
+            const lum = (r + g + b) / 3;
+            const scale = Math.max(0, Math.min(1, (245 - lum) / 50));
+            d[p + 3] = Math.round(d[p + 3] * scale);
+          }
+        }
+      }
+    }
+
+    ctx.putImageData(imgData, 0, 0);
+    const out = c.toDataURL('image/png');
+    charPngCache.set(key, out);
+    return out;
+  } catch {
+    return null;
+  }
+}
 
 $('#btn-png').addEventListener('click', async (e) => {
   const btn = e.currentTarget as HTMLButtonElement;
   btn.disabled = true;
-  btn.textContent = '만드는 중…';
+  setDualLabel(btn, '만드는 중…', '저장중…');
   try {
+    await document.fonts?.ready;
+    await document.fonts?.load(`16px "${FONT_CSS_NAME[state.font]}"`).catch(() => undefined);
+
+    const charUrls = new Map<string, string>();
+    if (state.showChars) {
+      const imgs = Array.from(document.querySelectorAll<HTMLImageElement>('#capture img[class^="char-"]'));
+      await Promise.all(imgs.map((img) => img.decode?.().catch(() => undefined)));
+      for (const img of imgs) {
+        const transparent = stripWhiteBg(img);
+        if (transparent) charUrls.set(img.className, transparent);
+      }
+    }
+
     const target = $('#capture');
+    const bg = getComputedStyle(target).backgroundColor || '#ffffff';
     const canvas = await html2canvas(target, {
       scale: 2,
-      backgroundColor: '#ffffff',
+      backgroundColor: bg,
+      useCORS: true,
       width: target.scrollWidth,
       windowWidth: Math.max(document.documentElement.clientWidth, target.scrollWidth),
       onclone: (doc) => {
+        doc.querySelectorAll<HTMLImageElement>('#capture img[class^="char-"]').forEach((img) => {
+          const url = charUrls.get(img.className);
+          if (url) img.src = url;
+          img.style.mixBlendMode = 'normal';
+        });
         // html2canvas는 textarea/input 줄바꿈 렌더링이 약해서 div로 바꿔 찍는다
         doc.querySelectorAll<HTMLTextAreaElement | HTMLInputElement>('#capture textarea, #capture input').forEach((f) => {
           const d = doc.createElement('div');
@@ -356,7 +621,7 @@ $('#btn-png').addEventListener('click', async (e) => {
     alert('이미지 저장에 실패했어요. 인쇄/PDF를 이용해 주세요.');
   } finally {
     btn.disabled = false;
-    btn.textContent = '이미지 저장';
+    setDualLabel(btn, '이미지 저장', '저장');
   }
 });
 
