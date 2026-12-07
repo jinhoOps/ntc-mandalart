@@ -55,8 +55,13 @@
             <button class="chip font-chip" data-font="batang" type="button" role="radio" aria-checked="false">감성 명조</button>
           </div>
         </div>
-        <div class="tp-group tp-inline">
-          <label class="toggle-chip"><input id="chk-chars" type="checkbox" checked /><span>꿈돌이 캐릭터</span></label>
+        <div class="tp-group">
+          <span class="tp-label">캐릭터</span>
+          <div class="tp-chips" role="radiogroup" aria-label="캐릭터">
+            <button class="chip char-chip" data-char="kkumdori" type="button" role="radio" aria-checked="true">꿈돌이</button>
+            <button class="chip char-chip" data-char="landers" type="button" role="radio" aria-checked="false">랜더스</button>
+            <button class="chip char-chip" data-char="none" type="button" role="radio" aria-checked="false">없음</button>
+          </div>
         </div>
       </div>
       <div id="status-row" class="status-row">
@@ -75,6 +80,7 @@
             <div class="title"><span>만다라트 차트</span><img class="char-pink" src="./chars/pink.webp" alt="" aria-hidden="true" /></div>
             <div class="kw-label">2027년 KEYWORD <span class="arrow">↘</span></div>
           </div>
+          <img class="char-landers" src="./chars/landers.png" alt="" aria-hidden="true" />
           <input id="keyword" class="keyword" data-key="kw" maxlength="40" placeholder="올해를 한 단어로!" autocomplete="off" />
           <label class="name-row"><span class="badge">Name That Channel</span>작성자 <input id="name" class="name" data-key="name" maxlength="20" placeholder="닉네임" autocomplete="off" /></label>
         </header>

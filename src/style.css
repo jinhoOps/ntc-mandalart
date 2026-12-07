@@ -18,7 +18,7 @@
   --border-outer: 2.5px dashed var(--ink);
   --border-inner: 2.5px dashed var(--ink);
   --block-radius: 6px;
-  --cell-font: clamp(9px, 1.35vw, 15px);
+  --cell-font: clamp(10px, 1.35vw, 15px);
 }
 
 * { box-sizing: border-box; }
@@ -83,7 +83,6 @@ body[data-font="batang"] { --chart-font: var(--font-batang); --font-scale: 0.96;
 }
 .theme-panel[hidden] { display: none; }
 .tp-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
-.tp-inline { padding-top: 2px; }
 .tp-label { font-size: 12px; font-weight: 700; color: #5b5e6e; min-width: 54px; }
 .tp-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 
@@ -104,12 +103,6 @@ body[data-font="batang"] { --chart-font: var(--font-batang); --font-scale: 0.96;
 .theme-chip[data-theme="diary"] .chip-swatch { background: linear-gradient(135deg, #efe2c4 55%, #e8baa8 55%); }
 .theme-chip[data-theme="blossom"] .chip-swatch { background: linear-gradient(135deg, #fde7f0 55%, #f8b4cd 55%); }
 .theme-chip[data-theme="minimal"] .chip-swatch { background: linear-gradient(135deg, #ffffff 50%, #d8dce3 50%); }
-
-.toggle-chip {
-  display: inline-flex; align-items: center; gap: 6px;
-  font-size: 13px; font-weight: 600; cursor: pointer; user-select: none;
-}
-.toggle-chip input { width: 15px; height: 15px; accent-color: var(--ink); cursor: pointer; margin: 0; }
 
 .status-row { display: flex; gap: 8px; align-items: center; width: 100%; }
 .status { font-size: 13px; color: #3c7a4a; }
@@ -153,10 +146,21 @@ body[data-font="batang"] { --chart-font: var(--font-batang); --font-scale: 0.96;
   position: absolute; left: 6px; bottom: 6px; z-index: 1; pointer-events: none;
   width: clamp(44px, 7vw, 74px); height: auto; mix-blend-mode: multiply;
 }
-body[data-chars="off"] .char-pink,
-body[data-chars="off"] .char-ufo,
-body[data-chars="off"] .char-small { display: none; }
-body[data-chars="off"] .capture { padding-bottom: 24px; }
+.char-landers {
+  display: none;
+  width: clamp(136px, 37vw, 370px); max-width: 100%; height: auto;
+  justify-self: end; align-self: end; pointer-events: none;
+}
+body[data-char="landers"] .head { grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
+body[data-char="landers"] .char-landers { display: block; }
+body[data-char="landers"] .char-pink,
+body[data-char="landers"] .char-ufo,
+body[data-char="landers"] .char-small,
+body[data-char="none"] .char-pink,
+body[data-char="none"] .char-ufo,
+body[data-char="none"] .char-small { display: none; }
+body[data-char="landers"] .capture,
+body[data-char="none"] .capture { padding-bottom: 24px; }
 
 .badge {
   font-size: 12px; font-weight: 800; letter-spacing: .5px;
@@ -423,7 +427,8 @@ body[data-theme="minimal"] .badge { background: #f4f4f5; border: 1.5px solid #27
   .capture { padding: 14px 10px 46px; border-radius: 14px; }
   body[data-theme="notebook"] .capture { padding-left: 20px; }
   body[data-theme="notebook"] .paper-deco { left: 10px; }
-  body[data-chars="off"] .capture { padding-bottom: 16px; }
+  body[data-char="landers"] .capture,
+  body[data-char="none"] .capture { padding-bottom: 16px; }
 
   .head { gap: 4px 10px; margin-bottom: 14px; }
   .year { font-size: clamp(28px, 7.5vw, 44px); }
@@ -431,6 +436,7 @@ body[data-theme="minimal"] .badge { background: #f4f4f5; border: 1.5px solid #27
   .char-pink { height: clamp(42px, 11vw, 72px); margin-bottom: -4px; }
   .char-ufo { width: clamp(92px, 26%, 160px); }
   .char-small { width: clamp(34px, 8vw, 52px); left: 4px; bottom: 4px; }
+  body[data-char="landers"] .char-landers { width: clamp(112px, 38vw, 210px); }
   .kw-label { margin-top: 4px; font-size: clamp(14px, 3.6vw, 18px); }
   .keyword { font-size: clamp(16px, 4.2vw, 22px); padding: 4px 2px; }
   .name-row { font-size: 12px; }
@@ -447,7 +453,9 @@ body[data-theme="minimal"] .badge { background: #f4f4f5; border: 1.5px solid #27
 
 /* ---------- zoom override ---------- */
 body.zoom .capture { min-width: 980px; --cell-font: 14px; padding: 28px 24px clamp(56px, 9vw, 96px); }
-body.zoom[data-chars="off"] .capture { padding-bottom: 24px; }
+body.zoom[data-char="landers"] .capture,
+body.zoom[data-char="none"] .capture { padding-bottom: 24px; }
+body.zoom[data-char="landers"] .char-landers { width: 370px; }
 body.zoom[data-theme="notebook"] .capture { padding-left: 46px; }
 body.zoom[data-theme="notebook"] .paper-deco { left: 28px; }
 

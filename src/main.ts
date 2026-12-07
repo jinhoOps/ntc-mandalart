@@ -4,9 +4,11 @@ import html2canvas from 'html2canvas';
 type Mode = 'full' | 'mini';
 type ThemeId = 'default' | 'notebook' | 'grid' | 'diary' | 'blossom' | 'minimal';
 type FontId = 'pretendard' | 'gaegu' | 'gamja' | 'jua' | 'batang';
+type CharId = 'kkumdori' | 'landers' | 'none';
 
 const THEME_IDS = new Set<ThemeId>(['default', 'notebook', 'grid', 'diary', 'blossom', 'minimal']);
 const FONT_IDS = new Set<FontId>(['pretendard', 'gaegu', 'gamja', 'jua', 'batang']);
+const CHAR_IDS = new Set<CharId>(['kkumdori', 'landers', 'none']);
 
 const THEME_DEFAULT_FONT: Record<ThemeId, FontId> = {
   default: 'pretendard',
@@ -15,6 +17,11 @@ const THEME_DEFAULT_FONT: Record<ThemeId, FontId> = {
   diary: 'batang',
   blossom: 'gamja',
   minimal: 'pretendard',
+};
+
+const THEME_DEFAULT_CHAR: Partial<Record<ThemeId, CharId>> = {
+  default: 'kkumdori',
+  notebook: 'landers',
 };
 
 const FONT_CSS_NAME: Record<FontId, string> = {
@@ -30,7 +37,7 @@ interface ChartState {
   mode: Mode;
   theme: ThemeId;
   font: FontId;
-  showChars: boolean;
+  char: CharId;
   name: string;
   keyword: string;
   /** full[block][cell], 블록·셀 모두 0~8 (4가 가운데) */
@@ -49,7 +56,7 @@ const empty = (): ChartState => ({
   mode: 'full',
   theme: 'default',
   font: 'pretendard',
-  showChars: true,
+  char: 'kkumdori',
   name: '',
   keyword: '',
   full: grid(9, 9),
@@ -69,12 +76,17 @@ function normalize(raw: unknown): ChartState {
   const m = (o.mini ?? {}) as Record<string, any>;
   const theme = THEME_IDS.has(o.theme) ? (o.theme as ThemeId) : 'default';
   const font = FONT_IDS.has(o.font) ? (o.font as FontId) : 'pretendard';
+  const char: CharId = CHAR_IDS.has(o.char)
+    ? (o.char as CharId)
+    : o.showChars === false
+      ? 'none'
+      : 'kkumdori';
   return {
     v: 1,
     mode: o.mode === 'mini' ? 'mini' : 'full',
     theme,
     font,
-    showChars: typeof o.showChars === 'boolean' ? o.showChars : true,
+    char,
     name: str(o.name),
     keyword: str(o.keyword),
     full: strGrid(o.full, 9, 9),
@@ -201,8 +213,8 @@ function fit(ta: HTMLTextAreaElement) {
     max = Math.max(0, parent.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom));
   }
   if (ta.value && max > 0) {
-    while (ta.scrollHeight > max && em > 0.55) {
-      em = Math.max(0.55, +(em - 0.08).toFixed(2));
+    while (ta.scrollHeight > max && em > 0.58) {
+      em = Math.max(0.58, +(em - 0.08).toFixed(2));
       ta.style.fontSize = `${em}em`;
       ta.style.height = 'auto';
     }
@@ -271,7 +283,7 @@ function fitAll() {
 function applyTheme() {
   document.body.dataset.theme = state.theme;
   document.body.dataset.font = state.font;
-  document.body.dataset.chars = state.showChars ? 'on' : 'off';
+  document.body.dataset.char = state.char;
 
   document.querySelectorAll<HTMLButtonElement>('.theme-chip').forEach((btn) => {
     const on = btn.dataset.theme === state.theme;
@@ -283,7 +295,11 @@ function applyTheme() {
     btn.classList.toggle('on', on);
     btn.setAttribute('aria-checked', String(on));
   });
-  ($('#chk-chars') as HTMLInputElement).checked = state.showChars;
+  document.querySelectorAll<HTMLButtonElement>('.char-chip').forEach((btn) => {
+    const on = btn.dataset.char === state.char;
+    btn.classList.toggle('on', on);
+    btn.setAttribute('aria-checked', String(on));
+  });
 
   fitAll();
   document.fonts?.load(`16px "${FONT_CSS_NAME[state.font]}"`).then(fitAll).catch(() => undefined);
@@ -384,6 +400,8 @@ document.querySelectorAll<HTMLButtonElement>('.theme-chip').forEach((btn) =>
     if (!THEME_IDS.has(id)) return;
     state.theme = id;
     state.font = THEME_DEFAULT_FONT[id];
+    const defaultChar = THEME_DEFAULT_CHAR[id];
+    if (defaultChar) state.char = defaultChar;
     applyTheme();
     save();
   }),
@@ -399,11 +417,15 @@ document.querySelectorAll<HTMLButtonElement>('.font-chip').forEach((btn) =>
   }),
 );
 
-$('#chk-chars').addEventListener('change', (e) => {
-  state.showChars = (e.currentTarget as HTMLInputElement).checked;
-  applyTheme();
-  save();
-});
+document.querySelectorAll<HTMLButtonElement>('.char-chip').forEach((btn) =>
+  btn.addEventListener('click', () => {
+    const id = btn.dataset.char as CharId;
+    if (!CHAR_IDS.has(id)) return;
+    state.char = id;
+    applyTheme();
+    save();
+  }),
+);
 
 document.querySelectorAll<HTMLButtonElement>('.tab').forEach((t) =>
   t.addEventListener('click', () => {
@@ -582,8 +604,8 @@ $('#btn-png').addEventListener('click', async (e) => {
     await document.fonts?.load(`16px "${FONT_CSS_NAME[state.font]}"`).catch(() => undefined);
 
     const charUrls = new Map<string, string>();
-    if (state.showChars) {
-      const imgs = Array.from(document.querySelectorAll<HTMLImageElement>('#capture img[class^="char-"]'));
+    if (state.char === 'kkumdori') {
+      const imgs = Array.from(document.querySelectorAll<HTMLImageElement>('#capture .char-pink, #capture .char-ufo, #capture .char-small'));
       await Promise.all(imgs.map((img) => img.decode?.().catch(() => undefined)));
       for (const img of imgs) {
         const transparent = stripWhiteBg(img);
@@ -602,8 +624,10 @@ $('#btn-png').addEventListener('click', async (e) => {
       onclone: (doc) => {
         doc.querySelectorAll<HTMLImageElement>('#capture img[class^="char-"]').forEach((img) => {
           const url = charUrls.get(img.className);
-          if (url) img.src = url;
-          img.style.mixBlendMode = 'normal';
+          if (url) {
+            img.src = url;
+            img.style.mixBlendMode = 'normal';
+          }
         });
         // html2canvas는 textarea/input 줄바꿈 렌더링이 약해서 div로 바꿔 찍는다
         doc.querySelectorAll<HTMLTextAreaElement | HTMLInputElement>('#capture textarea, #capture input').forEach((f) => {
